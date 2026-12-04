@@ -161,10 +161,15 @@ def _commit(root: Path, version: str, day: str) -> None:
 
 
 def _with_units(units: dict[str, dict]) -> tuple[dict, dict, dict]:
-    """SHOP/WPCOST/UNITTAGS plus extra rank-2 testland tanks: unit → releaseDate (or None)."""
+    """SHOP/WPCOST/UNITTAGS plus extra rank-2 testland tanks: unit → releaseDate (or None).
+
+    Units whose ID contains "test" are shown only to owners, like a test-event vehicle.
+    """
     shop, wpcost, tags = copy.deepcopy(SHOP), dict(WPCOST), dict(UNITTAGS)
     for unit_id, rd in units.items():
         shop["country_testland"]["army"]["range"][0][unit_id] = {"rank": 2}
+        if "test" in unit_id:
+            shop["country_testland"]["army"]["range"][0][unit_id]["showOnlyWhenBought"] = True
         wpcost[unit_id] = _wp(2, 6, "tl_light_1")
         tags[unit_id] = {"type": "tank", "tags": {"type_light_tank": True}}
         if rd:
@@ -179,7 +184,7 @@ def datamine_repo(tmp_path: Path) -> Path:
     9.97.0.1  2023-01-05  live: the base units (legacy)
     9.98.0.1  2026-06-01  dev:  adds tl_new_ok and tl_new_stale, both dated with the dev date
     9.99.0.1  2026-07-01  live: tl_new_ok gets its real date; tl_new_stale keeps the dev date;
-                                adds tl_new_undated
+                                adds tl_new_undated and tl_new_test (shown only to owners)
     9.100.0.1 2026-08-01  dev:  adds tl_dev_only
     """
     root = tmp_path / "repo"
@@ -189,7 +194,8 @@ def datamine_repo(tmp_path: Path) -> Path:
     _commit(root, "9.97.0.1", "2023-01-05")
     write_datamine(root, "9.98.0.1", *_with_units({"tl_new_ok": "2026-06-01", "tl_new_stale": "2026-06-01"}))
     _commit(root, "9.98.0.1", "2026-06-01")
-    live = {"tl_new_ok": "2026-07-01", "tl_new_stale": "2026-06-01", "tl_new_undated": None}
+    live = {"tl_new_ok": "2026-07-01", "tl_new_stale": "2026-06-01", "tl_new_undated": None,
+            "tl_new_test": "2026-07-01"}
     write_datamine(root, "9.99.0.1", *_with_units(live))
     _commit(root, "9.99.0.1", "2026-07-01")
     write_datamine(root, "9.100.0.1", *_with_units({**live, "tl_dev_only": "2026-08-01"}))

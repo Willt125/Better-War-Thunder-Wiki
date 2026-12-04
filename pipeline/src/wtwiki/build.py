@@ -92,6 +92,8 @@ def build(
     decisions = {}
     for unit_id in sorted(candidates):
         tags = unittags.get(unit_id) or {}
+        entry, wp = shop.entries.get(unit_id), wpcost.get(unit_id)
+        limited = entry is not None and isinstance(wp, dict) and _availability(entry, wp) == ["limited"]
         decisions[unit_id] = decide(
             unit_id,
             in_tree=unit_id in shop.entries,
@@ -100,6 +102,7 @@ def build(
             legacy=history.is_legacy(unit_id),
             as_of=as_of,
             overrides=overrides,
+            obtainable=not limited,
         )
     public = {u for u, d in decisions.items() if d.public}
     excluded = {u: d.reason for u, d in decisions.items() if not d.public}

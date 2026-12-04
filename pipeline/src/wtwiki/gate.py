@@ -10,7 +10,10 @@ and a unit is public when it is in a tech tree (``shop.blkx``) and either:
   after the day the unit first appeared in a live build. A date before then is
   a leftover dev-server date, so the unit stays hidden until the real date is set.
 
-A new unit without a release date stays hidden. A maintainer override in
+A new unit without a release date stays hidden, and so does a new unit with no
+way to obtain it (shown only to owners, and not researchable, purchasable or an
+event reward). Test events put unreleased vehicles on the live servers in that
+state. A maintainer override in
 ``config/release_overrides.toml`` takes priority over all of this.
 """
 
@@ -68,11 +71,14 @@ def decide(
     legacy: bool,
     as_of: date,
     overrides: Overrides,
+    obtainable: bool = True,
 ) -> Decision:
     """Decide one unit.
 
     ``first_live`` is the date the unit first appeared in a tech tree in a live
     build; ``legacy`` is true if that was the first live build of the window.
+    ``obtainable`` is false for a tree vehicle shown only to owners with no way
+    to get it (availability ``limited``).
     """
     if unit_id in overrides.force_hide:
         return Decision(False, f"override: {overrides.force_hide[unit_id]}")
@@ -93,4 +99,6 @@ def decide(
     if release_date < first_live:
         return Decision(False, f"release date {release_date} is before its first live build "
                                f"{first_live} (dev-server date)")
+    if not obtainable:
+        return Decision(False, "new and can't be obtained (shown only to owners), e.g. a test-event vehicle")
     return Decision(True, f"released {release_date}")

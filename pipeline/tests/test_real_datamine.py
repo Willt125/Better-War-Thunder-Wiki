@@ -48,7 +48,7 @@ def test_starter_vehicle(result):
 def test_availability_labels(result):
     v = result.vehicles
     assert v["us_m8a1"]["availability"] == ["event", "marketplace"]
-    assert v["germ_a7v"]["availability"] == ["limited"]
+    assert v["cn_bt_5"]["availability"] == ["limited"]
 
 
 def test_release_gate(result):

@@ -117,6 +117,7 @@ def test_build_from_history(datamine_repo):
     assert "tl_new_ok" in v and "tl_light_1" in v
     assert "dev-server date" in ex["tl_new_stale"]
     assert "no release date" in ex["tl_new_undated"]
+    assert "test-event" in ex["tl_new_test"]
     assert "tl_dev_only" not in v and "tl_dev_only" not in ex  # not in the live build at all
     assert result.meta["datamine_date"] == "2026-07-01"
 

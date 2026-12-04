@@ -101,6 +101,15 @@ def test_gate_rules(in_tree, release, first_live, legacy, public):
     assert decide("u", in_tree, release, first_live, legacy, AS_OF, Overrides()).public is public
 
 
+def test_gate_holds_back_new_unobtainable_units():
+    legacy = decide("u", True, None, date(2023, 1, 5), True, AS_OF, Overrides(), obtainable=False)
+    new = decide("u", True, FIRST_LIVE, FIRST_LIVE, False, AS_OF, Overrides(), obtainable=False)
+    shown = decide("u", True, FIRST_LIVE, FIRST_LIVE, False, AS_OF,
+                   Overrides(force_show={"u": "event mode"}), obtainable=False)
+    assert legacy.public and not new.public and shown.public
+    assert "test-event" in new.reason
+
+
 def test_gate_overrides_win():
     ov = Overrides(force_hide={"a": "delayed"}, force_show={"b": "live, see patch notes"})
     assert decide("a", True, None, FIRST_LIVE, True, AS_OF, ov) == Decision(False, "override: delayed")
