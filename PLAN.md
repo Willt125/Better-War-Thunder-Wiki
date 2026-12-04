@@ -94,9 +94,9 @@ Example: `germ_leopard_2a6` gives `economicRank*` 36 → BR 13.0; repair cost AB
 **Content.**
 - **Files:** one Markdown file per vehicle (`content/vehicles/<unit_id>.md`), plus pages for mechanics, modes and guides. Prose uses plain-text placeholders (`{{stat:reload}}`, `{{table:ammo}}`), which survive any editor and are filled in at build time.
 - **Visual editor:** a git-based CMS gives contributors WYSIWYG editing in the browser. Each save becomes a pull request, including from non-members, through forks ("open authoring").
-  - Candidates: **Decap CMS** or **Sveltia CMS** (which works with Decap's setup).
-  - Needs a small GitHub login helper, which can run free on Cloudflare Workers.
-  - **Needs checking:** whether each CMS supports open authoring today, and how well it handles our placeholders.
+  - **Decided: Sveltia CMS** (which works with Decap's setup). It supports open authoring on GitHub (`open_authoring: true` with `publish_mode: editorial_workflow`), and its Markdown editor has a raw mode, which keeps placeholders intact.
+  - GitHub sign-in needs its login helper, `sveltia-cms-auth`, which runs free on Cloudflare Workers. It must use a GitHub **OAuth app**: with a GitHub App, open authoring isn't supported. Ask contributors only for `public_repo` access. Until the helper is set up, editors can sign in with a personal access token.
+  - **Still to test:** an edit from a non-member account, end to end; whether the rich-text mode keeps placeholders unchanged.
 - **Other ways in:**
   - an "Edit on GitHub" link on every page;
   - issue forms for "report wrong data" and "suggest an edit", for people who'd rather not edit.
@@ -166,7 +166,7 @@ Merging that PR publishes the site.
 | Phase | Output | Notes |
 |---|---|---|
 | **0. Spike** (1–2 wks) · _done_ | Full datamine clone; parser for `wpcost` + `shop` + `units.csv`; JSON for every unit with name, nation, rank, BR, economy; first release gate | Shows the pipeline works and finds data quirks early |
-| **0b. Site skeleton** | Astro site deployed to GitHub Pages through Actions; one generated vehicle page with placeholders filled in; CMS editing tested end to end (an edit from a non-member account becomes a PR, passes CI, is merged, and goes live) | Proves the data → build → edit → publish path |
+| **0b. Site skeleton** · _in progress_ | Astro site deployed to GitHub Pages through Actions; one generated vehicle page with placeholders filled in; CMS editing tested end to end (an edit from a non-member account becomes a PR, passes CI, is merged, and goes live) | Proves the data → build → edit → publish path |
 | **1. Ground MVP** | Ground vehicles: a page for every released one, infobox, ammo/pen tables, tech tree, economy panel, modification tables, compare tool, search | **Decided: ground first** |
 | **2. History** | Backfill version snapshots (locally), per-vehicle change log, BR-change feed, scheduled update Action | The feature that sets it apart |
 | **3. Community content** | CONTRIBUTING + policies, CI checks, CODEOWNERS/trusted-editor auto-merge, Giscus, style guide, seed articles for about 20 popular vehicles, import of old-wiki sections where the licence allows | Check the old wiki's licence before importing anything |

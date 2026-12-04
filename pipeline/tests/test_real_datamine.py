@@ -14,6 +14,9 @@ import pytest
 from wtwiki.build import build
 from wtwiki.datamine import Datamine
 from wtwiki.history import scan
+from wtwiki.markers import MarkerTable
+
+MARKERS = Path(__file__).resolve().parents[1] / "config" / "name_markers.toml"
 
 ROOT = os.environ.get("WT_DATAMINE")
 pytestmark = pytest.mark.skipif(not ROOT, reason="WT_DATAMINE not set")
@@ -22,14 +25,16 @@ pytestmark = pytest.mark.skipif(not ROOT, reason="WT_DATAMINE not set")
 @pytest.fixture(scope="module")
 def result():
     history = scan(Path(ROOT), os.environ.get("WT_DATAMINE_REF", "HEAD"))
-    return build(Datamine(Path(ROOT), ref=history.latest.sha), history, date.today())
+    return build(Datamine(Path(ROOT), ref=history.latest.sha), history, date.today(),
+                 markers=MarkerTable.load(MARKERS))
 
 
 def test_counts_are_plausible(result):
     by_cat = result.meta["by_category"]
     assert set(by_cat) == {"ground", "aviation", "helicopters", "bluewater", "coastal"}
     assert by_cat["ground"] > 1000
-    assert result.warnings == []
+    assert result.warnings == []  # includes: every name symbol is described, and the font builds
+    assert result.symbol_font
 
 
 def test_known_vehicle(result):

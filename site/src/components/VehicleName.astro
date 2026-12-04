@@ -1,0 +1,27 @@
+---
+// A vehicle name as the game shows it. Insignia symbols are drawn with the
+// game's symbol font (see Base.astro) and labelled for hover and screen readers.
+import { meta } from '../lib/data';
+interface Props {
+  name: string; // game_name
+}
+const symbols = meta().name_symbols;
+const parts: { text: string; symbol?: string }[] = [];
+for (const c of Astro.props.name) {
+  if (symbols[c]) parts.push({ text: c, symbol: symbols[c].label });
+  else if (parts.length && !parts[parts.length - 1].symbol) parts[parts.length - 1].text += c;
+  else parts.push({ text: c });
+}
+---
+
+{
+  parts.map((p) =>
+    p.symbol ? (
+      <span class="wt-symbol" title={p.symbol} role="img" aria-label={p.symbol}>
+        {p.text}
+      </span>
+    ) : (
+      p.text
+    ),
+  )
+}

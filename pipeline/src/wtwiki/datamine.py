@@ -41,18 +41,20 @@ class Datamine:
     def version(self) -> str:
         return self.read_text("version").strip()
 
-    def read_text(self, rel: str) -> str:
+    def read_bytes(self, rel: str) -> bytes:
         if self.ref is None:
             p = self.root / rel
             if not p.is_file():
                 raise DatamineError(f"missing datamine file: {rel}")
-            return p.read_text(encoding="utf-8-sig")
+            return p.read_bytes()
         try:
-            out = subprocess.run(["git", "-C", str(self.root), "show", f"{self.ref}:{rel}"],
-                                 capture_output=True, check=True).stdout
+            return subprocess.run(["git", "-C", str(self.root), "show", f"{self.ref}:{rel}"],
+                                  capture_output=True, check=True).stdout
         except (OSError, subprocess.CalledProcessError) as e:
             raise DatamineError(f"can't read {rel} at {self.ref} in {self.root}") from e
-        return out.decode("utf-8-sig")
+
+    def read_text(self, rel: str) -> str:
+        return self.read_bytes(rel).decode("utf-8-sig")
 
     def blkx(self, rel: str) -> Any:
         return json.loads(self.read_text(rel))

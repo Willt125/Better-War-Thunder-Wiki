@@ -1,0 +1,133 @@
+---
+import { getCollection, render } from 'astro:content';
+import VehicleName from '../../components/VehicleName.astro';
+import Base from '../../layouts/Base.astro';
+import {
+  br,
+  label,
+  MODE_LABELS,
+  MODES,
+  nationName,
+  num,
+  rankNumeral,
+  vehicle,
+  vehicleIndex,
+} from '../../lib/data';
+
+export function getStaticPaths() {
+  return vehicleIndex()
+    .filter((v) => v.category === 'ground')
+    .map((v) => ({ params: { id: v.id } }));
+}
+
+const { id } = Astro.params;
+const v = vehicle(id);
+const e = v.economy;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const article = (await getCollection('vehicles')).find((a) => a.id === id);
+const { Content } = article ? await render(article) : { Content: null };
+const prereq = e.prerequisite ? vehicle(e.prerequisite) : null;
+// Roles that just repeat the class ("Heavy tank" and heavy_tank) aren't shown twice.
+const roles = v.roles.map(label).filter((r) => r.toLowerCase() !== v.class_name?.toLowerCase());
+const repo = 'https://github.com/Willt125/Better-War-Thunder-Wiki';
+const editUrl = article
+  ? `${base}admin/#/collections/vehicles/entries/${id}`
+  : `${base}admin/#/collections/vehicles/new?vehicle=${id}`;
+---
+
+<Base title={v.name}>
+  <article>
+    <h1><VehicleName name={v.game_name} /></h1>
+    <p class="sub">
+      {nationName(v.nation)} · Rank {rankNumeral(v.rank)}
+      {v.class_name && ` · ${v.class_name}`}
+      {roles.length > 0 && ` · ${roles.join(', ')}`}
+    </p>
+
+    <aside class="infobox">
+      <table>
+        <thead>
+          <tr><th></th>{MODES.map((m) => <th class="n">{MODE_LABELS[m]}</th>)}</tr>
+        </thead>
+        <tbody>
+          <tr><th>Battle rating</th>{MODES.map((m) => <td class="n">{br(e.modes[m].battle_rating)}</td>)}</tr>
+          <tr><th>Repair (stock)</th>{MODES.map((m) => <td class="n">{num(e.modes[m].repair_cost)}</td>)}</tr>
+          <tr><th>Repair (spaded)</th>{MODES.map((m) => <td class="n">{num(e.modes[m].repair_cost_spaded)}</td>)}</tr>
+          <tr><th>SL multiplier</th>{MODES.map((m) => <td class="n">{e.modes[m].reward_multiplier ?? '—'}</td>)}</tr>
+        </tbody>
+      </table>
+      <table>
+        <tbody>
+          <tr><th>How to get it</th><td>{v.availability.map(label).join(', ')}</td></tr>
+          {prereq && <tr><th>Research after</th><td><a href={`${base}vehicles/${prereq.id}/`}><VehicleName name={prereq.game_name} /></a></td></tr>}
+          <tr><th>Research</th><td class="n">{num(e.research_cost)} RP</td></tr>
+          <tr><th>Purchase</th><td class="n">{num(e.purchase_cost)} SL</td></tr>
+          {e.gold_cost != null && <tr><th>Price</th><td class="n">{num(e.gold_cost)} GE</td></tr>}
+          <tr><th>RP multiplier</th><td class="n">{e.rp_multiplier ?? '—'}</td></tr>
+          <tr><th>Crew</th><td class="n">{num(e.crew.size)}</td></tr>
+          <tr><th>Crew training</th><td class="n">{num(e.crew.training_cost)} SL</td></tr>
+          <tr><th>Expert crew</th><td class="n">{num(e.crew.expert_cost)} SL</td></tr>
+          <tr><th>Ace crew</th><td class="n">{num(e.crew.ace_cost_gold)} GE or {num(e.crew.ace_cost_rp)} RP</td></tr>
+          {v.release_date && <tr><th>Released</th><td>{v.release_date}</td></tr>}
+        </tbody>
+      </table>
+    </aside>
+
+    <section class="guide">
+      {
+        Content ? (
+          <Content />
+        ) : (
+          <p class="empty">Nobody has written a guide for this vehicle yet.</p>
+        )
+      }
+      <p class="edit">
+        <a href={editUrl}>{article ? 'Edit this guide' : 'Write a guide for this vehicle'}</a>
+        {article && (
+          <>
+            {' · '}
+            <a href={`${repo}/edit/main/content/vehicles/${id}.md`}>Edit on GitHub</a>
+          </>
+        )}
+      </p>
+    </section>
+  </article>
+</Base>
+
+<style>
+  .sub {
+    opacity: 0.8;
+    margin-top: -0.5rem;
+  }
+  article {
+    display: grid;
+    grid-template-columns: 1fr 22rem;
+    grid-template-areas: 'title title' 'sub sub' 'guide box';
+    gap: 0 2rem;
+  }
+  h1 {
+    grid-area: title;
+  }
+  .sub {
+    grid-area: sub;
+  }
+  .guide {
+    grid-area: guide;
+  }
+  .infobox {
+    grid-area: box;
+  }
+  .infobox table {
+    width: 100%;
+    margin-bottom: 1rem;
+  }
+  .empty {
+    font-style: italic;
+  }
+  @media (max-width: 50rem) {
+    article {
+      grid-template-columns: 1fr;
+      grid-template-areas: 'title' 'sub' 'box' 'guide';
+    }
+  }
+</style>

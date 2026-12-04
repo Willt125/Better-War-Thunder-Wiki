@@ -1,0 +1,101 @@
+---
+import { meta } from '../lib/data';
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const m = meta();
+// Draw only the name symbols with the game's font; everything else keeps the normal font.
+const symbolRange = Object.values(m.name_symbols)
+  .map((s) => s.code_point)
+  .join(', ');
+const symbolFontFace = m.symbol_font
+  ? `@font-face { font-family: "WT Symbols"; src: url("${base}fonts/wt-symbols.woff") format("woff"); unicode-range: ${symbolRange}; font-display: swap; }`
+  : '';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <title>{title} · Better War Thunder Wiki</title>
+    {symbolFontFace && <style set:html={symbolFontFace} />}
+  </head>
+  <body>
+    <header>
+      <a class="brand" href={base}>Better War Thunder Wiki</a>
+      <nav><a href={`${base}vehicles/`}>Ground vehicles</a></nav>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer>
+      <p>
+        Data from game version {m.datamine_version}{m.datamine_date && ` (${m.datamine_date})`}, via the
+        <a href="https://github.com/gszabi99/War-Thunder-Datamine">War Thunder datamine</a>. Articles are under
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>;
+        <a href="https://github.com/Willt125/Better-War-Thunder-Wiki">source on GitHub</a>.
+      </p>
+      <p>
+        An unofficial fan project, not affiliated with or endorsed by Gaijin Entertainment. War Thunder and its game
+        data belong to Gaijin Entertainment.
+      </p>
+    </footer>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    color-scheme: light dark;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  body {
+    margin: 0 auto;
+    max-width: 72rem;
+    padding: 0 1rem;
+  }
+  header {
+    display: flex;
+    gap: 2rem;
+    align-items: baseline;
+    padding: 1rem 0;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 1.2rem;
+    text-decoration: none;
+    color: inherit;
+  }
+  footer {
+    margin-top: 3rem;
+    padding: 1rem 0;
+    font-size: 0.85rem;
+    opacity: 0.8;
+    border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  }
+  table {
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    padding: 0.25rem 0.6rem;
+    text-align: left;
+    border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  }
+  .wt-symbol {
+    font-family: 'WT Symbols', system-ui, sans-serif;
+    font-weight: normal;
+    margin-right: 0.15em;
+    cursor: help;
+  }
+  td.n,
+  th.n {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

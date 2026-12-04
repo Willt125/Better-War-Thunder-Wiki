@@ -25,6 +25,8 @@ The build reads files from the **latest live build** at or before `--ref` (defau
 | `generated/data/meta.json` | Datamine version and date of the live build used, as-of date, counts by category and nation |
 | `generated/data/vehicles.json` | Index of every public vehicle: name, nation, category, rank, BR per mode, roles, availability |
 | `generated/data/vehicles/<id>.json` | Full record for one vehicle: names, tree position, economy (per-mode BR, repair, reward multipliers, research/purchase costs, crew training, modifications) |
+| `generated/data/fonts/wt-symbols.woff` | The game's symbol font, cut down to the insignia symbols used in vehicle names (see below) |
+| `generated/reports/name_markers.md` | Every insignia symbol in vehicle names and the vehicles that use it, to help work out what the unknown ones mean. Public vehicles only. |
 | `generated/reports/release_gate.json` | **Maintainers only.** Units the release gate held back, and why. It names unreleased vehicles, so never publish or commit it. |
 
 `generated/` is git-ignored.
@@ -40,6 +42,22 @@ The project rule is that a vehicle appears only once it's officially released (P
 3. **New vehicles** are public only if their `releaseDate` has passed **and** is on or after the day they first appeared in a tech tree in a live build. An earlier date is a leftover dev-server date. A new vehicle with no date stays hidden.
 
 The first-appearance dates come from git history each time and are never saved, because a saved list would name unreleased vehicles. Replaying this rule over every build since 2023 published nothing early since October 2024. It is strict, so a few released vehicles are held back (mostly event and special units) and some appear days late. Corrections go in [`config/release_overrides.toml`](config/release_overrides.toml), which is public, so only ever name released vehicles there. As a final check, the build fails if any public record mentions a held-back unit.
+
+## Insignia symbols in names
+
+Some names contain symbols that the game draws as small insignia with its own font, e.g. `␗A6M2` (Chinese stars). Each record has `game_name`, exactly as the game shows it, and `name`, `full_name` and `short_name` as plain text without the symbols, for search, sorting and checks. `countries` lists the vehicle's `country_*` tags from `unittags.blkx`.
+
+The build cuts the game's symbol font (`webUi.vromfs.bin_u/symbols_skyquake.ttf`) down to the symbols in use, with its hinting removed (it breaks FreeType), so the site can draw them as the game does. The font belongs to Gaijin. Like the rest of the game data, it's generated at build time, never committed, and not covered by this repo's licences.
+
+[`config/name_markers.toml`](config/name_markers.toml) describes each symbol: `shape` (what it looks like) and, once confirmed, `meaning`. `meta.json` carries the labels for the site. A symbol that isn't in the file produces a build warning.
+
+## Content check
+
+```sh
+.venv/bin/wtwiki check-content
+```
+
+Fails if an article in `content/` mentions a held-back vehicle by unit ID or name. Run it after `build`, because it reads the release-gate report. Names that a released vehicle also uses don't count. Findings give only the file and line, because CI logs are public.
 
 ## Datamine files read
 

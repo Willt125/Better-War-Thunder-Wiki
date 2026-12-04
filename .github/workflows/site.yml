@@ -1,0 +1,105 @@
+# Builds the data and the site on every push and pull request, and deploys
+# main to GitHub Pages.
+#
+# Pull requests from forks run here too, with a read-only token and no
+# secrets. They don't deploy.
+name: Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Set the DATAMINE_REPO repository variable to build from another copy (a fork, say).
+  DATAMINE_REPO: ${{ vars.DATAMINE_REPO || 'gszabi99/War-Thunder-Datamine' }}
+  # Start of the release-gate history window (pipeline/src/wtwiki/history.py),
+  # with a month to spare.
+  DATAMINE_SINCE: "2022-12-01"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install and test the pipeline
+        run: |
+          pip install -e './pipeline[dev]'
+          pytest pipeline
+
+      # The release gate needs the datamine's history but not old file contents:
+      # a blobless clone is about 40 MB. Git fetches the few old files the gate
+      # reads on demand, and the cache keeps them for the next run.
+      - name: Restore datamine clone
+        uses: actions/cache/restore@v6
+        with:
+          path: datamine
+          key: datamine-${{ github.run_id }}
+          restore-keys: datamine-
+
+      - name: Update datamine clone
+        run: |
+          if [ -d datamine/.git ]; then
+            git -C datamine fetch --quiet origin
+          else
+            git clone --quiet --filter=blob:none --no-checkout --single-branch \
+              --shallow-since="$DATAMINE_SINCE" "https://github.com/$DATAMINE_REPO.git" datamine
+          fi
+
+      # The report it writes names unreleased vehicles. It stays on the runner:
+      # never upload it as an artifact or print it.
+      - name: Build data
+        run: wtwiki build --datamine datamine --ref origin/HEAD
+
+      - name: Save datamine clone
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with:
+          path: datamine
+          key: datamine-${{ github.run_id }}
+
+      - name: Check articles for unreleased vehicles
+        run: wtwiki check-content
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Build site
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

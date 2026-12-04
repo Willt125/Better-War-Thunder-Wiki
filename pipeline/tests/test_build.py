@@ -137,3 +137,58 @@ def test_not_a_datamine(tmp_path, datamine_repo):
         Datamine(tmp_path)
     with pytest.raises(DatamineError):
         Datamine(datamine_repo, ref="no-such-ref")
+
+
+def test_check_content(datamine_dir, tmp_path, capsys):
+    out, report, content = tmp_path / "o", tmp_path / "r", tmp_path / "content"
+    write(build(Datamine(datamine_dir), legacy_history(), AS_OF), out, report)
+    (content / "vehicles").mkdir(parents=True)
+    (content / "vehicles" / "tl_light_1.md").write_text("Fine.\nBetter than the LT-3 Secret.\n")
+    (content / "vehicles" / "tl_light_2.md").write_text("Researched after tl_light_1.\n")
+    (content / "vehicles" / "tl_light_3.md").write_text("Anything.\n")
+    args = ["check-content", "--content", str(content), "--data", str(out), "--report", str(report)]
+    assert main(args) == 1
+    err = capsys.readouterr().err
+    assert "tl_light_1.md:2:" in err and "tl_light_3.md:1:" in err and "tl_light_2.md" not in err
+    assert "LT-3" not in err and "tl_light_3\n" not in err.replace("tl_light_3.md", "")
+    (content / "vehicles" / "tl_light_3.md").unlink()
+    (content / "vehicles" / "tl_light_1.md").write_text("Fine.\n")
+    assert main(args) == 0
+
+
+def test_clean_name():
+    from wtwiki.markers import clean_name
+    assert clean_name("▄Fokker D.XXI") == "Fokker D.XXI"
+    assert clean_name("◗Fokker  G.IA") == "Fokker G.IA"
+
+
+def test_name_symbols(datamine_dir, tmp_path):
+    from wtwiki.markers import MarkerTable
+
+    table = MarkerTable({"U+2417": {"shape": "five stars", "meaning": "Chinese insignia"},
+                         "U+25CB": {"shape": "alien head"}})
+    result = build(Datamine(datamine_dir), legacy_history(), AS_OF, markers=table)
+    mt = result.vehicles["tl_medium_2b"]
+    assert mt["name"] == "MT-2B" and mt["game_name"] == "\u2417MT-2B"
+    syms = result.meta["name_symbols"]
+    assert syms["␗"]["label"] == "Chinese insignia"
+    assert "meaning not known yet" in syms["○"]["label"]
+    assert result.symbol_font and result.warnings == []
+    # Unknown symbols come first in the report, with the vehicles using them.
+    report = result.markers_report
+    assert report.index("U+25CB") < report.index("U+2417") and "`tl_medium_2a`" in report
+
+    out, rep = tmp_path / "o", tmp_path / "r"
+    write(result, out, rep)
+    from fontTools.ttLib import TTFont
+    font = TTFont(out / "fonts" / "wt-symbols.woff")
+    assert set(font.getBestCmap()) == {0x2417, 0x25CB}  # only the symbols in use
+    assert (rep / "name_markers.md").exists()
+
+
+def test_name_symbols_without_descriptions_or_font(datamine_dir):
+    (datamine_dir / "webUi.vromfs.bin_u" / "symbols_skyquake.ttf").unlink()
+    result = build(Datamine(datamine_dir), legacy_history(), AS_OF)
+    assert result.symbol_font is None and result.meta["symbol_font"] is None
+    assert any("U+2417" in w for w in result.warnings)
+    assert any("symbol font" in w for w in result.warnings)

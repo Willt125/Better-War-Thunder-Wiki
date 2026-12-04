@@ -1,0 +1,91 @@
+# Symbols the game puts in some vehicle names.
+#
+# The game draws these code points as small insignia using its own symbol font
+# (webUi.vromfs.bin_u/symbols_skyquake.ttf). The site does the same, and shows
+# `meaning` (or, if it isn't known yet, `shape`) as the symbol's label.
+#
+# `shape` describes what the font draws. Only fill in `meaning` once it's
+# confirmed. generated/reports/name_markers.md lists the vehicles using each
+# symbol, to help work out the unknown ones.
+#
+# Keys are code points, e.g. "U+2417".
+
+[markers."U+2417"]
+shape = "five stars"
+meaning = "Chinese insignia"
+
+[markers."U+2582"]
+shape = "star"
+meaning = "Soviet insignia"
+
+[markers."U+2583"]
+shape = "star in a roundel"
+meaning = "US insignia"
+
+[markers."U+F059"]
+shape = "Star of David"
+meaning = "Israeli insignia"
+
+[markers."U+25CC"]
+shape = "cross in a circle"
+meaning = "Swiss insignia"
+
+[markers."U+25D0"]
+shape = "cross in a square"
+meaning = "Greek insignia"
+
+[markers."U+2580"]
+shape = "Balkenkreuz"
+meaning = "German insignia (to 1945)"
+
+[markers."U+25C4"]
+shape = "Iron Cross"
+meaning = "German insignia (Bundeswehr)"
+
+[markers."U+25D7"]
+shape = "downward triangle"
+meaning = "Dutch insignia"
+
+[markers."U+2585"]
+shape = "rising sun"
+meaning = "Japanese insignia"
+
+[markers."U+25D4"]
+shape = "chevron"
+meaning = "Hungarian insignia"
+
+[markers."U+25E5"]
+shape = "pentagon"
+meaning = "Indonesian insignia"
+
+# Meaning not confirmed yet
+
+[markers."U+2584"]
+shape = "roundel"
+
+[markers."U+25CA"]
+shape = "diamond with vertical bars"
+
+[markers."U+25D8"]
+shape = "roundel with spokes"
+
+[markers."U+25E2"]
+shape = "arrow in a circle"
+
+[markers."U+25E1"]
+shape = "star in a double roundel"
+
+[markers."U+25CD"]
+shape = "storm cloud with lightning"
+
+[markers."U+2419"]
+shape = "trophy"
+
+[markers."U+25C6"]
+shape = "shield with stripes"
+
+[markers."U+2420"]
+shape = "paw print"
+
+[markers."U+25CB"]
+shape = "alien head"

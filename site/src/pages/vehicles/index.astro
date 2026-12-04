@@ -1,0 +1,64 @@
+---
+import VehicleName from '../../components/VehicleName.astro';
+import Base from '../../layouts/Base.astro';
+import { br, label, nationName, rankNumeral, vehicleIndex } from '../../lib/data';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+const ground = vehicleIndex().filter((v) => v.category === 'ground');
+const nations = [...new Set(ground.map((v) => v.nation))];
+const byNation = nations.map((n) => ({
+  nation: n,
+  vehicles: ground
+    .filter((v) => v.nation === n)
+    .sort((a, b) => a.rank - b.rank || a.battle_rating.realistic - b.battle_rating.realistic || a.name.localeCompare(b.name)),
+}));
+---
+
+<Base title="Ground vehicles">
+  <h1>Ground vehicles</h1>
+  <p>{ground.length.toLocaleString('en-US')} released ground vehicles. Battle ratings are for Realistic Battles.</p>
+  {
+    byNation.map(({ nation, vehicles }) => (
+      <details>
+        <summary>
+          <h2>{nationName(nation)}</h2> ({vehicles.length})
+        </summary>
+        <table>
+          <thead>
+            <tr>
+              <th>Vehicle</th>
+              <th class="n">Rank</th>
+              <th class="n">BR</th>
+              <th>Type</th>
+              <th>How to get it</th>
+            </tr>
+          </thead>
+          <tbody>
+            {vehicles.map((v) => (
+              <tr>
+                <td>
+                  <a href={`${base}vehicles/${v.id}/`}><VehicleName name={v.game_name} /></a>
+                </td>
+                <td class="n">{rankNumeral(v.rank)}</td>
+                <td class="n">{br(v.battle_rating.realistic)}</td>
+                <td>{v.roles.map(label).join(', ')}</td>
+                <td>{v.availability.map(label).join(', ')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    ))
+  }
+</Base>
+
+<style>
+  summary h2 {
+    display: inline;
+    font-size: 1.2rem;
+  }
+  summary {
+    cursor: pointer;
+    padding: 0.4rem 0;
+  }
+</style>

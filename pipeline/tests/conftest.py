@@ -123,9 +123,38 @@ UNITS_CSV = "\n".join(
         '"tl_light_1_1";"LT-1";"";"";""',
         '"tl_light_1_2";"Light tank";"Char léger";"";""',
         '"tl_light_3_shop";"LT-3 Secret";"";"";""',
+        '"tl_medium_2b_shop";"\u2417MT-2B";"";"";""',
         '"tl_medium_1_0";"Medium Tank MT-1";"";"";""',
+        '"tl_medium_2a_shop";"\u25cbMT-2A";"";"";""',
     ]
 )
+
+
+def symbol_font(chars: str = "\u2417\u25cb\u2582") -> bytes:
+    """A tiny made-up font with a square glyph for each of ``chars``."""
+    import io
+
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+    names = [".notdef"] + [f"g{ord(c):04x}" for c in chars]
+    fb = FontBuilder(1000, isTTF=True)
+    fb.setupGlyphOrder(names)
+    fb.setupCharacterMap({ord(c): f"g{ord(c):04x}" for c in chars})
+    glyphs = {}
+    for name in names:
+        pen = TTGlyphPen(None)
+        pen.moveTo((100, 0)); pen.lineTo((100, 700)); pen.lineTo((700, 700)); pen.lineTo((700, 0)); pen.closePath()
+        glyphs[name] = pen.glyph()
+    fb.setupGlyf(glyphs)
+    fb.setupHorizontalMetrics({n: (800, 100) for n in names})
+    fb.setupHorizontalHeader(ascent=800, descent=-200)
+    fb.setupNameTable({"familyName": "Test Symbols", "styleName": "Regular"})
+    fb.setupOS2()
+    fb.setupPost()
+    out = io.BytesIO()
+    fb.save(out)
+    return out.getvalue()
 
 
 def write_datamine(root: Path, version: str, shop=SHOP, wpcost=WPCOST, unittags=UNITTAGS) -> Path:
@@ -138,6 +167,9 @@ def write_datamine(root: Path, version: str, shop=SHOP, wpcost=WPCOST, unittags=
     lang = root / files.UNITS_LANG
     lang.parent.mkdir(parents=True, exist_ok=True)
     lang.write_text(UNITS_CSV, encoding="utf-8")
+    font = root / "webUi.vromfs.bin_u" / "symbols_skyquake.ttf"
+    font.parent.mkdir(parents=True, exist_ok=True)
+    font.write_bytes(symbol_font())
     return root
 
 

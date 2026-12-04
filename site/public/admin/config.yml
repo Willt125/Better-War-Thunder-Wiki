@@ -1,0 +1,48 @@
+# Sveltia CMS settings: https://sveltiacms.app/en/docs
+#
+# Every save opens a pull request; nothing is committed to main from the CMS.
+# People without write access edit in a fork of their own ("open authoring").
+
+backend:
+  name: github
+  repo: Willt125/Better-War-Thunder-Wiki
+  branch: main
+  open_authoring: true
+  # Only ask contributors for access to public repositories.
+  auth_scope: public_repo
+  # The GitHub sign-in helper (sveltia-cms-auth on Cloudflare Workers, with a
+  # GitHub OAuth app). Until it's set up, sign in with a personal access token.
+  # base_url: https://sveltia-cms-auth.<subdomain>.workers.dev
+
+publish_mode: editorial_workflow
+
+site_url: https://willt125.github.io/Better-War-Thunder-Wiki/
+media_folder: site/public/media
+public_folder: /Better-War-Thunder-Wiki/media
+
+collections:
+  - name: vehicles
+    label: Vehicle guides
+    label_singular: Vehicle guide
+    description: >-
+      One guide per vehicle. Write placeholders such as {{stat:br.realistic}} or
+      {{stat:repair.arcade}} instead of numbers from the game; they're filled in
+      from the game data when the site is built.
+    folder: content/vehicles
+    create: true
+    slug: "{{vehicle}}"
+    identifier_field: vehicle
+    summary: "{{vehicle}}"
+    preview_path: "vehicles/{{slug}}/"
+    fields:
+      - name: vehicle
+        label: Vehicle ID
+        widget: string
+        hint: >-
+          The vehicle's ID, which is the last part of its page address
+          (for example germ_leopard_2a6). It becomes the file name.
+        pattern: ['^[a-z0-9_.\-]+$', 'Use the ID from the vehicle page address.']
+      - name: body
+        label: Guide
+        widget: richtext
+        modes: [raw, rich_text]
