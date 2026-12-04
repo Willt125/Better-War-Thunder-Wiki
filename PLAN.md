@@ -48,7 +48,9 @@ A bug report can mention a known exploit only to say "this is broken, don't rely
 | Icons, tech tree images | `atlases.vromfs.bin_u/units`, `images.vromfs.bin_u` |
 | Missions, maps, mode rules | `mis.vromfs.bin_u/gamedata`, `char…/mislist.blkx`, `game_settings.blkx` (**needs research**) |
 
-Example: `germ_leopard_2a6` gives `economicRank*` 36 → BR 12.3; repair cost AB/RB/SB 4712/4567/5780; reward multipliers 1.57/1.96/2.08; RP multiplier 2.56; `reqAir` (the previous vehicle in the tree); modification tiers and costs. That already covers most of an economy panel.
+Example: `germ_leopard_2a6` gives `economicRank*` 36 → BR 13.0; repair cost AB/RB/SB 4712/4567/5780; reward multipliers 1.57/1.96/2.08; RP multiplier 2.56; `reqAir` (the previous vehicle in the tree); modification tiers and costs. That already covers most of an economy panel.
+
+**Prerequisites:** `wpcost.blkx` `reqAir` gives the prerequisite for most researchable vehicles. About 260 have none, some because `shop.blkx` marks them as having none (`reqAir: ""`) and others apparently because it's implied by their position in the tree. Working out the rule is Phase 1 tech-tree work, to be checked against the game.
 
 **Not reliably in the files** (must be measured, sourced, or left out): flight performance curves (top speed and climb at altitude as the game shows them have to be computed from the FM; doable but hard), some matchmaking rules (partly server-side), and the actual time to research something (depends on player skill, so we model it and label it as an estimate).
 
@@ -71,12 +73,18 @@ Example: `germ_leopard_2a6` gives `economicRank*` 36 → BR 12.3; repair cost AB
 - **Normalize:** typed schemas (`Vehicle`, `Weapon`, `Shell`, `Modification`, `Economy`, `Sensor`). Datamine quirks are handled in one place, with tests built from real files.
 - **Derive:** penetration over distance and angle, per-mode BR (`economicRank / 3 + 1`), stock vs. spaded repair cost, SL/RP-per-minute estimates, research costs, crew totals, matchmaking windows. Each computed value links to the formula it uses.
 - **Diff:** what changed between each datamine version and the previous one.
-- **Release gate:** decides which units are public. **Needs research:** find a reliable signal in the datamine that a vehicle is released. Possible signals are its `shop.blkx` entry, a reserve or `showOnlyWhenBought` style flag, and whether it's researchable or purchasable. Likely approach: a list of released vehicles the pipeline creates automatically, which a maintainer then checks against official patch notes, plus a small list of manual exceptions kept in git.
+- **Release gate:** decides which units are public. Findings from replaying the datamine history (2023 – 2026-12):
+  - **The datamine includes dev-server builds.** Since 2023, even minor versions (2.44, 2.56, 2.60…) are dev-server builds. Some early builds of the following odd version are dev or release-candidate builds too, e.g. 2.49.0.4. Dev and live builds can interleave (2.27.2 / 2.28, Sep 2023).
+  - **`releaseDate` (in `unittags.blkx`) isn't the live release date at first.** When a dev server opens, new vehicles carry the dev-server opening date. The date is moved to the real live date only at release. A gate of "in a tech tree and `releaseDate` has passed" would have published upcoming vehicles early during every dev period (293 times since Jan 2025).
+  - **Rule (adopted, implemented in `pipeline/src/wtwiki/gate.py`):** a unit is public if it's in a tech tree in a **live build (odd minor version)**, and its `releaseDate` is **on or after the day it first appeared in a live build** and has passed. Vehicles in the tree before the history window, which may have no date, are public. New vehicles with no date stay hidden.
+  - **Replay result:** no early publications since Oct 2024. The early cases were all in 2023 (when dev and live builds interleaved) or one day early in Mar 2024. Trade-offs: 84 units never become public under the rule. Most are event-mode, April Fools or killstreak units, which should be hidden anyway, but a few real vehicles need a `force_show` override. 74 vehicles appear more than 3 days after release.
+  - **Needs state:** the date each unit first appeared in a live build. The build works it out from git history each time (about 8 s on the full clone) and never saves it, because a saved list would name unreleased vehicles. CI will use a blobless clone (`--filter=blob:none`) back to the start of the window, which fetches only the old `shop.blkx` versions it reads. The build always reads files from the latest live build, even when the newest datamine commit is a dev build.
+  - Overrides go in `pipeline/config/release_overrides.toml`. The build fails if public data mentions a held-back unit. Unreadable release dates (e.g. year 40022 placeholders) count as the far future.
 
 **Where data lives.**
 - **Current data:** JSON generated at build time. It's never edited by hand.
 - **Per-version snapshots** (for history and diffs): compact JSON, committed to a separate `data` branch, or a separate repo if it gets large, so `main` stays small for contributors.
-- **Backfilling old versions:** run once, locally (needs the full clone). After that, CI only needs a shallow, sparse clone of the current version to add one snapshot per update. GitHub runners don't have room for the full datamine.
+- **Backfilling old versions:** run once, locally (needs the full clone). After that, CI only needs a blobless clone (history, but only the file versions it reads) to add one snapshot per update. GitHub runners don't have room for the full datamine.
 
 **Site.** Astro, possibly with its Starlight docs theme:
 - **Pages:** one page for every released vehicle, even when nobody has written a guide yet. Those pages show the data and a "write a guide for this vehicle" button.
@@ -157,7 +165,7 @@ Merging that PR publishes the site.
 
 | Phase | Output | Notes |
 |---|---|---|
-| **0. Spike** (1–2 wks) | Full datamine clone; parser for `wpcost` + `shop` + `units.csv`; JSON for every unit with name, nation, rank, BR, economy; first release gate | Shows the pipeline works and finds data quirks early |
+| **0. Spike** (1–2 wks) · _done_ | Full datamine clone; parser for `wpcost` + `shop` + `units.csv`; JSON for every unit with name, nation, rank, BR, economy; first release gate | Shows the pipeline works and finds data quirks early |
 | **0b. Site skeleton** | Astro site deployed to GitHub Pages through Actions; one generated vehicle page with placeholders filled in; CMS editing tested end to end (an edit from a non-member account becomes a PR, passes CI, is merged, and goes live) | Proves the data → build → edit → publish path |
 | **1. Ground MVP** | Ground vehicles: a page for every released one, infobox, ammo/pen tables, tech tree, economy panel, modification tables, compare tool, search | **Decided: ground first** |
 | **2. History** | Backfill version snapshots (locally), per-vehicle change log, BR-change feed, scheduled update Action | The feature that sets it apart |

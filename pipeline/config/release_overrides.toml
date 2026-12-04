@@ -1,0 +1,15 @@
+# Maintainer overrides for the release gate (see src/wtwiki/gate.py).
+#
+# The gate shows a vehicle once it is in a tech tree and its release date has
+# passed. Use these tables only when that rule gets it wrong, and give a reason
+# a reviewer can check (for example, a link to official patch notes).
+#
+# Never list unreleased vehicles here by name in a public commit: this file is
+# public. force_hide is for vehicles that are already public knowledge (e.g. a
+# release that was delayed after its date was announced).
+
+[force_hide]
+# unit_id = "reason"
+
+[force_show]
+# unit_id = "reason"
