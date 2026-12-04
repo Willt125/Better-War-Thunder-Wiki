@@ -1,6 +1,6 @@
 # Better War Thunder Wiki — Project Plan
 
-_Draft 1 · 2026-12-02 · datamine baseline: gszabi99 `2.61.0.59` (fork `Willt125/War-Thunder-Datamine`, in sync)_
+_Draft 3 · 2026-12-03 · datamine baseline: gszabi99 `2.61.0.59` (fork `Willt125/War-Thunder-Datamine`, in sync)_
 
 ## 1. Goal
 
@@ -10,7 +10,7 @@ One reference that gives a player everything they need to **learn a vehicle, cho
 - **The new wiki's strengths:** stats generated from game files instead of typed by hand, consistent layout, ammo and penetration tables, current data each patch.
 - **Things neither does well:** stat and BR history across patches, economy maths (SL/RP per battle, grind time), side-by-side comparison, matchmaking context ("what will I actually fight at this BR?").
 
-Main rule: **numbers come only from the pipeline, and prose comes only from people.** Data is never typed into an article. Articles never repeat a number; they pull it from the data with a placeholder.
+Main rule: **numbers come only from the pipeline, and prose comes only from people.** Data is never typed into an article. Articles never repeat a number; they pull it from the data with a placeholder (e.g. `{{stat:reload}}`) that the build fills in.
 
 ## 2. The fairness line
 
@@ -26,7 +26,7 @@ We publish what a player could learn from the game client UI, from playing, or f
 | BR per mode, matchmaking spread, which maps appear in which BR range, game-mode rules | Server-side information the player was never meant to have (other players' data, etc.) |
 | BR and stat **history** from past datamine versions | |
 
-**Open decision:** unreleased and dev-server vehicles that appear in the datamine. Recommendation: **hide them by default.** Show them only after they're announced (dev-blog or dev server), and mark them "subject to change". Never show vehicles that are only in the files and haven't been announced.
+**Decided: unreleased vehicles are hidden until they're officially released** on the live game (not when they're announced or reach the dev server). The pipeline has a release gate (§4): a vehicle in the datamine is published only once it's confirmed live. Until then, the build creates no page or data entry for it, and leaves it out of tree, compare and matchmaking data. A CI check rejects any contribution that names an unreleased vehicle (its ID or its localized name).
 
 A bug report can mention a known exploit only to say "this is broken, don't rely on it". Never with steps to reproduce it.
 
@@ -54,30 +54,66 @@ Example: `germ_leopard_2a6` gives `economicRank*` 36 → BR 12.3; repair cost AB
 
 ## 4. Architecture
 
+**Decided: a static site on GitHub Pages**, built from this repo. Edits are reviewed before they go live: contributors propose changes (with a visual editor or on GitHub), and changes go live when they're merged. We chose this over MediaWiki because the project is mostly generated data and interactive tools, and because review before publishing enforces the fairness and no-leaks rules before anything is public. The cost: contributors need a GitHub account, and there's no anonymous or instant editing.
+
 ```
- datamine fork ──► ingest ──► normalize ──► derive ──► SQLite/JSON per version ──► site build ──► static site
- (sparse clone)   (blkx/csv)  (typed schema) (pen, econ,   + diff vs previous                  ▲
-                                             grind, MM)      version                           │
-                                                                        community prose (Markdown in git, PR review)
+ datamine fork ─► pipeline (Python) ─► data/*.json ─┐
+ (full clone)     ingest → normalize                │
+                  → derive → diff                   ├─► Astro build (GitHub Actions) ─► GitHub Pages
+                  → release gate                    │        fills {{stat:…}} placeholders,
+ contributors ─► visual editor (git CMS) / GitHub ─►│        builds tools, search index
+                 = pull request ─► CI checks ─► merge
+                                                    content/*.md
 ```
 
-**Ingest.** Shallow, sparse clone of the fork that checks out only the paths in §3. The full repo is about 13.8 GB packed, and `/mnt/data` has 40 GB free (96% full), so a full clone is out. To build history, walk tagged versions with `git log -- <path>`, or use the GitHub API for specific files, instead of cloning everything.
+**Pipeline (Python, MIT licence).**
+- **Ingest:** reads the full clone of the fork, with history (about 13.8 GB packed; disk space is fine). Only the paths in §3 are read. History comes from local `git log` / `git show`.
+- **Normalize:** typed schemas (`Vehicle`, `Weapon`, `Shell`, `Modification`, `Economy`, `Sensor`). Datamine quirks are handled in one place, with tests built from real files.
+- **Derive:** penetration over distance and angle, per-mode BR (`economicRank / 3 + 1`), stock vs. spaded repair cost, SL/RP-per-minute estimates, research costs, crew totals, matchmaking windows. Each computed value links to the formula it uses.
+- **Diff:** what changed between each datamine version and the previous one.
+- **Release gate:** decides which units are public. **Needs research:** find a reliable signal in the datamine that a vehicle is released. Possible signals are its `shop.blkx` entry, a reserve or `showOnlyWhenBought` style flag, and whether it's researchable or purchasable. Likely approach: a list of released vehicles the pipeline creates automatically, which a maintainer then checks against official patch notes, plus a small list of manual exceptions kept in git.
 
-**Normalize.** Python (dataclasses or pydantic), one schema per unit type: `Vehicle`, `Weapon`, `Shell`, `Modification`, `Economy`, `Sensor`. The datamine has quirks (repeated keys turned into lists, `_u` naming, `!#ui/...` image refs). Each one is handled in one place, with tests built from real files.
+**Where data lives.**
+- **Current data:** JSON generated at build time. It's never edited by hand.
+- **Per-version snapshots** (for history and diffs): compact JSON, committed to a separate `data` branch, or a separate repo if it gets large, so `main` stays small for contributors.
+- **Backfilling old versions:** run once, locally (needs the full clone). After that, CI only needs a shallow, sparse clone of the current version to add one snapshot per update. GitHub runners don't have room for the full datamine.
 
-**Derive.** All computed numbers go here, each with a link to the formula it uses:
-- Penetration over distance and angle (game armour-power tables first, de Marre / long-rod formulas only where the game uses them).
-- BR = `economicRank / 3 + 1`, per mode.
-- Effective repair cost (stock vs. spaded), SL and RP per minute estimates, research time model, crew training totals, "cost to spade".
-- Matchmaking window (±1.0 BR) → which vehicles you meet and how often, given the tree.
+**Site.** Astro, possibly with its Starlight docs theme:
+- **Pages:** one page for every released vehicle, even when nobody has written a guide yet. Those pages show the data and a "write a guide for this vehicle" button.
+- **Search:** Pagefind.
+- **Interactive tools:** the compare tool, grind planner, pen calculator and tech tree are client-side components that read the same JSON.
 
-**Versioning.** Every build is tied to a datamine version. Store compact per-version snapshots and generate **diffs**: BR changes, repair changes, shell changes, armour changes. This is the feature neither wiki has: *"what changed for my tank and when"*.
+**Content.**
+- **Files:** one Markdown file per vehicle (`content/vehicles/<unit_id>.md`), plus pages for mechanics, modes and guides. Prose uses plain-text placeholders (`{{stat:reload}}`, `{{table:ammo}}`), which survive any editor and are filled in at build time.
+- **Visual editor:** a git-based CMS gives contributors WYSIWYG editing in the browser. Each save becomes a pull request, including from non-members, through forks ("open authoring").
+  - Candidates: **Decap CMS** or **Sveltia CMS** (which works with Decap's setup).
+  - Needs a small GitHub login helper, which can run free on Cloudflare Workers.
+  - **Needs checking:** whether each CMS supports open authoring today, and how well it handles our placeholders.
+- **Other ways in:**
+  - an "Edit on GitHub" link on every page;
+  - issue forms for "report wrong data" and "suggest an edit", for people who'd rather not edit.
+- **Discussion:** Giscus attaches a GitHub Discussions thread to each page, in place of wiki talk pages.
+- **Licence:** contributions to `content/` are under CC BY-SA 4.0. `CONTRIBUTING.md` says so, and the PR template asks contributors to agree.
 
-**Content.** One Markdown file per vehicle (and per mechanic or mode), in git. Pages use placeholders such as `{{stat:reload}}` and `{{table:ammo}}` that the build fills in, so prose never goes stale. Contributions come as PRs with a light review template. Sections follow the old wiki's best structure (§6).
+**Review and moderation** (checked before publishing, instead of reverted afterwards):
+- **CI checks on every PR:**
+  - the Markdown follows the page template's structure;
+  - numbers that look like stats in prose get a warning ("use a placeholder");
+  - names or IDs of unreleased vehicles fail the check (§2);
+  - a list of words that suggest exploits gets flagged for a reviewer;
+  - broken links, and placeholders that don't exist, fail the check.
+- **Branch protection:** CODEOWNERS sets reviewers per area (ground, air, naval, mechanics).
+- **Trusted editors:** their PRs to `content/` merge automatically once CI passes. This keeps contributions from waiting on one maintainer.
+- **Policies:** written policies: fairness (§2), leaks, sourcing for real-world history, no restricted documents.
 
-**Site.** Static site generator (recommended: **Astro**: fast static output, islands for the interactive tools, good with Markdown). About 2,500+ unit pages, client-side search (Pagefind), no backend needed at first. Interactive tools (comparison, grind planner, pen calculator) run in the browser on the JSON.
+**Updates.** A scheduled Action checks the upstream datamine version. When it changes, the Action:
+1. rebuilds the data and runs the release gate;
+2. commits the snapshot and opens a "data update" PR with a readable diff;
+3. labels articles whose numbers moved enough that the guidance might be out of date as **needs review**.
 
-**Updates.** A GitHub Action on the fork runs when the upstream datamine version changes: sync, rebuild data, publish a diff report, and flag articles whose numbers moved enough that the guidance might be out of date ("reload changed 7.1 → 6.5 s; review the Usage section").
+Merging that PR publishes the site.
+
+**Hosting:** see §8a.
 
 ## 5. Features, by player job
 
@@ -121,10 +157,11 @@ Example: `germ_leopard_2a6` gives `economicRank*` 36 → BR 12.3; repair cost AB
 
 | Phase | Output | Notes |
 |---|---|---|
-| **0. Spike** (1–2 wks) | Sparse clone; parser for `wpcost` + `shop` + `units.csv`; JSON for every unit with name, nation, rank, BR, economy | Shows the pipeline works and finds data quirks early |
-| **1. Ground MVP** | Ground vehicles: stats, ammo/pen tables, tech tree, economy panel, compare tool, static site | Ground first: the data is the simplest and in highest demand |
-| **2. History** | Back-fill version snapshots, per-vehicle change log, BR-change feed, update bot | The feature that sets it apart |
-| **3. Community content** | Article template, contribution guide, review process, seed articles for about 20 popular vehicles, import of old-wiki sections where the licence allows | Check the old wiki's licence before importing anything |
+| **0. Spike** (1–2 wks) | Full datamine clone; parser for `wpcost` + `shop` + `units.csv`; JSON for every unit with name, nation, rank, BR, economy; first release gate | Shows the pipeline works and finds data quirks early |
+| **0b. Site skeleton** | Astro site deployed to GitHub Pages through Actions; one generated vehicle page with placeholders filled in; CMS editing tested end to end (an edit from a non-member account becomes a PR, passes CI, is merged, and goes live) | Proves the data → build → edit → publish path |
+| **1. Ground MVP** | Ground vehicles: a page for every released one, infobox, ammo/pen tables, tech tree, economy panel, modification tables, compare tool, search | **Decided: ground first** |
+| **2. History** | Backfill version snapshots (locally), per-vehicle change log, BR-change feed, scheduled update Action | The feature that sets it apart |
+| **3. Community content** | CONTRIBUTING + policies, CI checks, CODEOWNERS/trusted-editor auto-merge, Giscus, style guide, seed articles for about 20 popular vehicles, import of old-wiki sections where the licence allows | Check the old wiki's licence before importing anything |
 | **4. Air + helis** | FMs, loadouts, missiles, radars, countermeasures; flight performance tables (computed from the FM, checked against in-game stat cards) | Hardest data work |
 | **5. Naval + modes/MM** | Ships; mode pages; map/BR data; matchmaking explorer | Needs the research flagged in §3 |
 | **6. Planner tools** | Grind planner, SL/RP rankings, premium-value guide | |
@@ -134,13 +171,27 @@ Example: `germ_leopard_2a6` gives `economicRank*` 36 → BR 12.3; repair cost AB
 - **Licensing and IP.** Gaijin owns the game files and images. Read Gaijin's fan-content/EULA terms on datamined data and assets before publishing. Recommendation: use derived numbers freely (that's standard for fan sites), and limit image re-hosting to what the terms allow. The old wiki's text licence decides whether we can import any of it.
 - **Name confusion.** Don't call it the "official" wiki, and don't use Gaijin branding in a way that looks official.
 - **Data correctness.** Some datamine values aren't what the game applies (server-side overrides, mode multipliers). Every derived number gets a test against an in-game value we've checked by hand.
-- **Disk.** `/mnt/data` is 96% full. Sparse clone plus compact snapshots; don't store full datamine copies per version.
+- **Disk.** Not a concern now (about 224 GB free). Still store compact snapshots rather than full datamine copies for each version, so the data stays fast to build and move.
 - **Community.** A wiki only works if people write for it. Phase 3 needs a plan for recruiting writers (Reddit/Discord, crediting contributors).
+- **Contribution friction.** Needing a GitHub account and waiting for a review will put off some casual editors. Mitigations: the visual editor, issue forms, trusted-editor auto-merge, and fast reviews early on.
 
-## 9. Open decisions
+## 8a. Hosting
 
-1. Unreleased vehicles: hide until announced? (recommended: yes)
-2. Stack: Python pipeline + Astro static site? (recommended)
-3. Hosting: GitHub Pages / Cloudflare Pages (free, static) vs. our own server
-4. Contribution model: git PRs only, or also an in-browser editor (e.g. Decap CMS) for non-technical writers?
-5. First phase: ground first (recommended), or the vehicles you play most?
+**Decided: GitHub Pages**, deployed by a GitHub Actions workflow. Free for a public repo, no server to maintain.
+
+- **Limits** (soft limits, to check against current GitHub docs): about 1 GB of published site and about 100 GB of traffic a month. Fine at launch. Watch armour-diagram images, and traffic spikes on patch days.
+- **Fallback:** the output is a plain static site, so moving to Cloudflare Pages (or any static host) is a hosting change with no code changes. Do this if the limits are reached.
+- **The one non-static part:** the CMS login helper (a Cloudflare Worker, free plan).
+- **Domain:** optional. Start on `willt125.github.io/Better-War-Thunder-Wiki` and add a custom domain later if wanted.
+
+## 9. Decisions
+
+| # | Decision | Status |
+|---|---|---|
+| 1 | Unreleased vehicles | **Decided:** hidden until officially released on live |
+| 2 | Stack | **Decided:** Python pipeline + Astro static site |
+| 3 | Hosting | **Decided:** GitHub Pages (Cloudflare Pages as the fallback) |
+| 4 | Contributions | **Decided:** PR-based. Visual editor (git CMS, open authoring) + GitHub editing + issue forms; review before publishing; trusted-editor auto-merge |
+| 5 | Starting point | **Decided:** ground vehicles |
+| 6 | Which CMS (Decap vs. Sveltia) | Open: test in Phase 0b |
+| 7 | Snapshot storage (`data` branch vs. separate repo) | Proposed: `data` branch; move to a separate repo if it grows |
